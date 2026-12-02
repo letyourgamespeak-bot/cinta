@@ -9,6 +9,73 @@
   ],
   "entrenos": [
     {
+      "id": "vo2-8x1-ritmo",
+      "nombre": "Series cortas · 8×1′ (descarga)",
+      "nota": "Clave de la semana de descarga (8×1′ fuerte con 1′ de trote, a 3:33, máx. 186 ppm). 36′ en total. Manda el RITMO: en series de 1′ el pulso no llega a asentarse. Calentamiento de 12′ solo (8′ a 10,5 y 4′ a 11,5), y con la garganta tocada es tu examen: si el pulso va más alto de lo normal o te notas pesado, «Terminar» y cambias al rodaje suave. Las series van a 16,9 km/h (3:33), ni más rápido. Entre series, 1′ de trote a 9,0 (la bajada dura 10″). La cinta tarda unos 7″ en subir de 9 a 16,9: cuenta con ello. 8′ de vuelta a la calma; al acabar baja sola a paso de andar. La inclinación, la que marques tú (0 %).",
+      "bajada_s": 10,
+      "pasos": [
+        {
+          "tipo": "calentamiento",
+          "min": 8,
+          "kmh": 10.5
+        },
+        {
+          "tipo": "calentamiento",
+          "nombre": "Calentamiento (último tramo)",
+          "min": 4,
+          "kmh": 11.5
+        },
+        {
+          "repetir": 8,
+          "pasos": [
+            {
+              "tipo": "serie",
+              "min": 1,
+              "ritmo": "3:33"
+            },
+            {
+              "tipo": "recuperacion",
+              "min": 1,
+              "kmh": 9.0
+            }
+          ]
+        },
+        {
+          "tipo": "calma",
+          "min": 8,
+          "kmh": 9.0
+        }
+      ]
+    },
+    {
+      "id": "rodaje-suave-40-pulso",
+      "nombre": "Rodaje suave · 40′ por pulso",
+      "nota": "Para el día de garganta tocada: más suave que el rodaje de transición. 5′ a 9,5 y 30′ por pulso: arranca a 6:00 (10,0 km/h), 2′ sin tocar y después la app ajusta para que el pulso suba poco a poco de 123 a 128. El ritmo es libre entre 5:20 y 7:30. 5′ de calma a 9,0; al acabar, la cinta baja sola a paso de andar. Si te notas raro o quieres acabar antes, «Terminar» (dos toques) y se guarda igual. La inclinación, la que marques tú (0 %).",
+      "bajada_s": 20,
+      "pasos": [
+        {
+          "tipo": "calentamiento",
+          "min": 5,
+          "kmh": 9.5
+        },
+        {
+          "tipo": "rodaje",
+          "min": 30,
+          "ritmo": "6:00",
+          "pulso": {
+            "fin": 128,
+            "rapido": "5:20",
+            "lento": "7:30"
+          }
+        },
+        {
+          "tipo": "calma",
+          "min": 5,
+          "kmh": 9.0
+        }
+      ]
+    },
+    {
       "id": "vo2-12x1m30-ritmo",
       "nombre": "Series de minuto y medio · 12×1′30″",
       "nota": "Clave del Plan (12×1′30″ fuerte con 1′ de trote, a 3:33, máx. 186 ppm), en cinta. Aquí manda el RITMO: en series de minuto y medio el pulso no llega a asentarse. Calentamiento de 12′ solo (8′ a 10,5 y 4′ a 11,5). Las series van a 16,9 km/h (3:33), el ritmo del Plan. Si en la 8.ª vas al límite, baja 0,1 con los botones de la cinta. Tienen que costar al final, sin descomponerte: la 12.ª como la 1.ª. Entre series, 1′ de trote a 9,0 (la bajada dura 10″, no 20, para no comerte la recuperación). La cinta tarda unos 7″ en subir de 9 a 16,9: cuenta con ello. 8′ de vuelta a la calma; al acabar baja sola a paso de andar. La inclinación, la que marques tú (0 %).",
