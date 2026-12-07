@@ -9,6 +9,34 @@
   ],
   "entrenos": [
     {
+      "id": "doble-suave-30-pulso",
+      "nombre": "Doble suave · 30′ por pulso",
+      "nota": "Segunda sesión del día, después de la vara de la mañana. Solo suma minutos fáciles: no tiene que cansarte nada. 5′ a 9,5 y 20′ por pulso: arranca a 6:00 (10,0 km/h), 2′ sin tocar y después la app ajusta para que el pulso suba poco a poco hasta 128 al final. El ritmo es libre entre 5:20 y 7:30. 5′ de calma a 9,0; al acabar, la cinta baja sola a paso de andar. Si las piernas van cargadas de la mañana, «Terminar» (dos toques) y se guarda igual. La inclinación, la que marques tú (0 %).",
+      "bajada_s": 20,
+      "pasos": [
+        {
+          "tipo": "calentamiento",
+          "min": 5,
+          "kmh": 9.5
+        },
+        {
+          "tipo": "rodaje",
+          "min": 20,
+          "ritmo": "6:00",
+          "pulso": {
+            "fin": 128,
+            "rapido": "5:20",
+            "lento": "7:30"
+          }
+        },
+        {
+          "tipo": "calma",
+          "min": 5,
+          "kmh": 9.0
+        }
+      ]
+    },
+    {
       "id": "vo2-8x1-ritmo",
       "nombre": "Series cortas · 8×1′ (descarga)",
       "nota": "Clave de la semana de descarga (8×1′ fuerte con 1′ de trote, a 3:33, máx. 186 ppm). 36′ en total. Manda el RITMO: en series de 1′ el pulso no llega a asentarse. Calentamiento de 12′ solo (8′ a 10,5 y 4′ a 11,5), y con la garganta tocada es tu examen: si el pulso va más alto de lo normal o te notas pesado, «Terminar» y cambias al rodaje suave. Las series van a 16,9 km/h (3:33), ni más rápido. Entre series, 1′ de trote a 9,0 (la bajada dura 10″). La cinta tarda unos 7″ en subir de 9 a 16,9: cuenta con ello. 8′ de vuelta a la calma; al acabar baja sola a paso de andar. La inclinación, la que marques tú (0 %).",
