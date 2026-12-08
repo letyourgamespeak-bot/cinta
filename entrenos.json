@@ -55,6 +55,50 @@
       ]
     },
     {
+      "id": "singles-3x10-pulso",
+      "nombre": "Singles · 3×10′ por pulso",
+      "nota": "Norwegian Singles, subumbral: 30′ de calidad sin pasar nunca de 166. 10′ de calentamiento a 10,5. Tres series de 10′ por pulso, cada una con su objetivo al acabar: 155 · 160 · 165. La primera arranca a 4:12 (14,3 km/h) y las demás a la velocidad media de la anterior; 2′ sin tocar y luego la app ajusta. Nunca más rápido de 4:00 ni más lento de 4:50. Si el pulso toca 167, frena sola. Entre series, 90″ a 9,0. 8′ de calma a 9,0. Prueba del habla: 3-5 palabras seguidas. Al acabar tienes que pensar «¿he hecho bastante?». Si es en la calle: los mismos números al final de cada serie y alerta del reloj a 167.",
+      "bajada_s": 20,
+      "pasos": [
+        {
+          "tipo": "calentamiento",
+          "min": 10,
+          "kmh": 10.5
+        },
+        {
+          "repetir": 3,
+          "pasos": [
+            {
+              "tipo": "serie",
+              "min": 10,
+              "ritmo": "4:12",
+              "heredar": true,
+              "pulso": {
+                "fin": [
+                  155,
+                  160,
+                  165
+                ],
+                "techo": 166,
+                "rapido": "4:00",
+                "lento": "4:50"
+              }
+            },
+            {
+              "tipo": "recuperacion",
+              "s": 90,
+              "kmh": 9.0
+            }
+          ]
+        },
+        {
+          "tipo": "calma",
+          "min": 8,
+          "kmh": 9.0
+        }
+      ]
+    },
+    {
       "id": "doble-suave-30-pulso",
       "nombre": "Doble suave · 30′ por pulso",
       "nota": "Segunda sesión del día, después de la vara de la mañana. Solo suma minutos fáciles: no tiene que cansarte nada. 5′ a 9,5 y 20′ por pulso: arranca a 6:00 (10,0 km/h), 2′ sin tocar y después la app ajusta para que el pulso suba poco a poco hasta 128 al final. El ritmo es libre entre 5:20 y 7:30. 5′ de calma a 9,0; al acabar, la cinta baja sola a paso de andar. Si las piernas van cargadas de la mañana, «Terminar» (dos toques) y se guarda igual. La inclinación, la que marques tú (0 %).",
