@@ -21,5 +21,5 @@ tocar, luego cada 40″ ±0,1 (o −0,2) para acabar el bloque en `fin`; nunca m
 del anterior (hasta el 2026-11-23, la final: ese día el 2.º bloque del 2×10′ arrancó en el raíl rápido y el pulso llegó
 a 181 con techo 177). `salida` (desde el 2026-11-25) da una salida rápida solo al 1.er bloque: `mas_kmh` por encima y
 `s` segundos sin control (el freno de emergencia sigue): en el 2×10′ del 23-11 el 1.er bloque subió el pulso 142→171 sin
-entrar en la zona ni un minuto, y el 2.º, que arrancó más rápido, pasó ~8′ en ella. Al terminar el entreno, la cinta baja sola a 6 km/h. Prueba con atleta simulado:
+entrar en la zona ni un minuto, y el 2.º, que arrancó más rápido, pasó ~8′ en ella. `techo` (desde el 2026-12-08, para el Singles) es un pulso que no se puede pasar: el freno de emergencia salta a `techo`+1 si llega antes que `fin`+3 (con techo 166, a 167 y no a 168). Al terminar el entreno, la cinta baja sola a 6 km/h. Prueba con atleta simulado:
 `node prueba_control.mjs`. El FIT lleva el nombre del entreno (deporte, workout y sesión) y las calorías.

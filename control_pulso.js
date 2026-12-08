@@ -8,6 +8,7 @@
 //   - Después, el objetivo sube en línea recta de fin−5 (a los 2′) a fin (al acabar): la deriva normal del bloque.
 //   - Cada 40 s como mínimo: >5 por encima → −0,2 km/h; >1,5 por encima → −0,1; >4 por debajo → +0,1.
 //   - Freno de emergencia en cualquier momento desde el minuto 1: fin+3 o más → −0,2 (cada 20 s como mucho).
+//     Con «techo» (opcional), el freno salta a techo+1 si eso es antes (Singles, 2026-12-08: techo 166).
 //   - En el último minuto solo baja: subir ya no le da tiempo al pulso a responder.
 //   - Nunca más rápido que vmax ni más lento que vmin; si en vmin sigue alto, alarma. Desde el 12-11 vmax ya no es el
 //     ritmo del Plan sino el del sistema de encima (él: «prefiero que salga el estímulo»): en cinta manda el pulso.
@@ -21,7 +22,7 @@ export function objetivoPulso(fin, tPaso, durPaso, desde = 120) {
 }
 
 // e = {t: s de reloj, tPaso: s activos en el paso, durPaso: s, fc: media de los últimos 10 s o null,
-//      vel: km/h que se está pidiendo ahora, fin, vmax, vmin, desde}
+//      vel: km/h que se está pidiendo ahora, fin, vmax, vmin, desde, techo (opcional)}
 // estado = {ultimo: s del último ajuste automático (o manual)}
 // Devuelve {delta, motivo, alarma}. delta en km/h (0, ±0,1, −0,2); ya respeta vmax/vmin.
 export function decidir(e, estado) {
@@ -31,8 +32,10 @@ export function decidir(e, estado) {
   let delta = 0, motivo = "";
   const objetivo = objetivoPulso(e.fin, e.tPaso, e.durPaso, desde);
 
-  if (e.tPaso >= 60 && e.fc >= e.fin + 3 && desdeUltimo >= ESPERA_EMERGENCIA_S) {
-    delta = -0.2; motivo = `pulso ${e.fc} ≥ ${e.fin + 3}`;
+  // Freno: fin+3, o techo+1 si el entreno lleva un techo que no se puede pasar (Singles, desde el 2026-12-08).
+  const freno = e.techo != null ? Math.min(e.fin + 3, e.techo + 1) : e.fin + 3;
+  if (e.tPaso >= 60 && e.fc >= freno && desdeUltimo >= ESPERA_EMERGENCIA_S) {
+    delta = -0.2; motivo = `pulso ${e.fc} ≥ ${freno}`;
   } else if (e.tPaso >= desde && desdeUltimo >= ESPERA_S) {
     const err = e.fc - objetivo;
     const quedan = e.durPaso - e.tPaso;

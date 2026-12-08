@@ -177,6 +177,7 @@ function expandir(entreno) {
         vmax: p.pulso.rapido ? Math.floor(kmhDeRitmo(p.pulso.rapido) * 10) / 10 : 18,
         vmin: p.pulso.lento ? Math.ceil(kmhDeRitmo(p.pulso.lento) * 10) / 10 : 1,
         desde: Math.max(p.pulso.desde_s ?? 120, salidaDe(p, i)?.s ?? 0),
+        techo: p.pulso.techo ?? null,
       } : null,
       salida: salidaDe(p, i),
     });
@@ -369,7 +370,7 @@ function tick() {
     const ult = sesion.muestras.slice(-10).map(x => x[3]).filter(x => x > 0);
     const fcMed = ult.length >= 5 ? Math.round(ult.reduce((a, b) => a + b) / ult.length) : null;
     const r = decidir({ t: t / 1000, tPaso: M.activoPaso / 1000, durPaso: p.s || 600, fc: fcMed, vel: objetivo(),
-                        fin: p.pulso.fin, vmax: p.pulso.vmax, vmin: p.pulso.vmin, desde: p.pulso.desde }, M.fcEstado);
+                        fin: p.pulso.fin, vmax: p.pulso.vmax, vmin: p.pulso.vmin, desde: p.pulso.desde, techo: p.pulso.techo }, M.fcEstado);
     if (r.delta) {
       M.ajuste = r1(M.ajuste + r.delta); mandar(objetivo()); M.fcEstado.ultimo = t / 1000; M.motivo = r.motivo;
       sesion.ajustes.push([t, objetivo(), fcMed]);

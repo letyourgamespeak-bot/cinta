@@ -5,9 +5,55 @@
     "Un paso libre puede no llevar intensidad: la cinta no se toca y la llevas tú con sus botones.",
     "'repetir': N con 'pasos' repite el bloque. 'incl' (%) es opcional. 'bajada_s': segundos de la bajada progresiva",
     "cuando un paso es más lento que el anterior (por defecto 20). La cinta va de 1,0 a 18,0 km/h de 0,1 en 0,1.",
-    "'pulso' en un paso largo: la velocidad la lleva el pulso (control_pulso.js). 'fin' = pulso al acabar el bloque (número, o lista por repetición); 'rapido'/'lento' = ritmos límite; 'desde_s' = segundos sin tocar al empezar (120). 'heredar': true = el bloque empieza a la velocidad con la que acabó el anterior controlado por pulso. 'salida': {'mas_kmh', 's'} dentro de 'pulso' = salida rápida: solo el 1.er bloque de la repetición arranca 'mas_kmh' más rápido y el pulso no lo toca en 's' segundos (desde el 2026-11-25)."
+    "'pulso' en un paso largo: la velocidad la lleva el pulso (control_pulso.js). 'fin' = pulso al acabar el bloque (número, o lista por repetición); 'rapido'/'lento' = ritmos límite; 'desde_s' = segundos sin tocar al empezar (120). 'heredar': true = el bloque empieza a la velocidad con la que acabó el anterior controlado por pulso. 'salida': {'mas_kmh', 's'} dentro de 'pulso' = salida rápida: solo el 1.er bloque de la repetición arranca 'mas_kmh' más rápido y el pulso no lo toca en 's' segundos (desde el 2026-11-25). 'techo' dentro de 'pulso' (opcional, desde el 2026-12-08): pulso que no se puede pasar; el freno de emergencia salta a techo+1 si eso llega antes que fin+3."
   ],
   "entrenos": [
+    {
+      "id": "singles-5x6-pulso",
+      "nombre": "Singles · 5×6′ por pulso",
+      "nota": "Norwegian Singles, subumbral: 30′ de calidad sin pasar nunca de 166. 10′ de calentamiento a 10,5. Cinco series de 6′ por pulso, cada una con su objetivo al acabar: 154 · 157 · 160 · 163 · 165. La primera arranca a 4:10 (14,4 km/h) y las demás a la velocidad media de la anterior; 2′ sin tocar y luego la app ajusta. Nunca más rápido de 4:00 ni más lento de 4:50. Si el pulso toca 167, frena sola. Entre series, 75″ a 9,0. 8′ de calma a 9,0. Prueba del habla: tienes que poder decir 3-5 palabras seguidas. Al acabar tienes que pensar «¿he hecho bastante?»: si piensas «uf», te has pasado. Si es en la calle: los mismos números al final de cada serie, sin mirar el ritmo, y alerta del reloj a 167.",
+      "bajada_s": 20,
+      "pasos": [
+        {
+          "tipo": "calentamiento",
+          "min": 10,
+          "kmh": 10.5
+        },
+        {
+          "repetir": 5,
+          "pasos": [
+            {
+              "tipo": "serie",
+              "min": 6,
+              "ritmo": "4:10",
+              "heredar": true,
+              "pulso": {
+                "fin": [
+                  154,
+                  157,
+                  160,
+                  163,
+                  165
+                ],
+                "techo": 166,
+                "rapido": "4:00",
+                "lento": "4:50"
+              }
+            },
+            {
+              "tipo": "recuperacion",
+              "s": 75,
+              "kmh": 9.0
+            }
+          ]
+        },
+        {
+          "tipo": "calma",
+          "min": 8,
+          "kmh": 9.0
+        }
+      ]
+    },
     {
       "id": "doble-suave-30-pulso",
       "nombre": "Doble suave · 30′ por pulso",
