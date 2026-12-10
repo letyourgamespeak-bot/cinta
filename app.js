@@ -279,7 +279,14 @@ function distSesion() {
   // Su unidad NO se da por buena: la Reebok FR20z manda decámetros donde FTMS dice metros (09-11: 0,89 km en 50′ a
   // 10,9 km/h). Se compara con la velocidad integrada a partir de 150 m y, si sale ~10 veces menos, se multiplica.
   if (cinta.dato.dist === undefined) return motor.distSim;
-  const bruto = Math.max(0, cinta.dato.dist - sesion.distBase);
+  // Se SUMAN los avances del contador, no se resta un valor inicial: la cinta pone su contador a cero al pararla y
+  // volver a arrancar. El 10-12 la sesión arrancó con el contador aún en 72 (la parte anterior), la cinta lo puso a 0
+  // y la distancia se quedó en 0 hasta que volvió a pasar de 72: perdió 720 m de 4,8 km. Si el contador baja, es que se
+  // reinició y se cuenta desde 0.
+  const d = cinta.dato.dist, M = motor;
+  if (M.contPrev === undefined) { M.contPrev = sesion.distBase; M.contSuma = 0; }
+  if (d !== M.contPrev) { M.contSuma += d >= M.contPrev ? d - M.contPrev : d; M.contPrev = d; }
+  const bruto = M.contSuma;
   if (!motor.escalaDist) {
     if (motor.distSim < 150) return motor.distSim;
     motor.escalaDist = bruto > 0 && bruto / motor.distSim < 0.3 ? 10 : 1;
