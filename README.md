@@ -9,6 +9,9 @@ vuelta por paso y la exporta en FIT para importarla en COROS (t.coros.com → Ac
 - `fit.js`: codificador FIT mínimo (validado con el SDK oficial de Garmin y con fitdecode).
 - `?simular` (y `&x=10` para acelerar el reloj): cinta y pulso de mentira, para probar sin aparato.
 
+**Distancia:** la del contador de la cinta (en decámetros, se detecta sola), sumando sus avances: la cinta lo pone a 0 al
+pararla y volver a arrancar (el 10-12 eso dejó 4,06 km en vez de 4,84; arreglado ese día).
+
 Todo lo que graba se queda en el móvil (localStorage). Aquí solo hay el código y la lista de entrenos.
 Órdenes que manda a la cinta: pedir control (0x00), velocidad (0x02) e inclinación (0x03, solo si un entreno la pide).
 Arrancar, pausar y parar se hacen siempre con los botones de la cinta.
