@@ -48,6 +48,11 @@ async function pantallaEncendida() {
   try { if (!bloqueo || bloqueo.released) bloqueo = await navigator.wakeLock.request("screen"); } catch {}
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pantallaEncendida(); });
+// La lista se bajaba solo al abrir la app: si Android la tenía en segundo plano, o ese momento no había red, un entreno
+// nuevo no salía (11-12, el 10×3′ por pulso). Al volver a la app, si está en la pantalla de inicio, se vuelve a bajar.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !document.getElementById("inicio").hidden) cargarBiblioteca();
+});
 
 // ---------- la cinta ----------
 function leerTreadmillData(dv) {
