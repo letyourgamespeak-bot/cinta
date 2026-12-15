@@ -1,7 +1,8 @@
 // Cinta: lleva entrenos de series en una cinta FTMS y graba la sesión para importarla en COROS.
 // Órdenes que se mandan a la cinta: 0x00 (pedir control) y 0x02 (fijar velocidad), probadas el 2026-11-06,
-// y 0x03 (inclinación) solo si un entreno la pide. Arrancar, pausar y parar se hacen SIEMPRE con los botones
-// de la cinta: la app detecta la pausa al ver la velocidad a 0.
+// y 0x03 (inclinación) solo si un entreno la pide; 0x08 (pausa/parada) solo con el botón «Pausa» (desde el 2026-12-15,
+// pedido por él: el telefonillo, el niño). Arrancar y seguir se hacen SIEMPRE con el botón de la cinta. La pausa la
+// detecta la app al ver la velocidad a 0, la pare quien la pare: el botón de la cinta o el de la app.
 import { crearFIT } from "./fit.js";
 import { decidir, objetivoPulso } from "./control_pulso.js";
 
@@ -85,7 +86,10 @@ class CintaBLE {
     this.cp = await ftms.getCharacteristic(0x2AD9);
     this.cp.addEventListener("characteristicvaluechanged", e => {
       const v = e.target.value;
-      if (v.getUint8(0) === 0x80 && v.getUint8(2) !== 0x01) aviso(`La cinta rechazó la orden ${v.getUint8(1)} (código ${v.getUint8(2)})`, true);
+      if (v.getUint8(0) !== 0x80) return;
+      const op = v.getUint8(1), cod = v.getUint8(2);
+      if (this.espera && this.espera.op === op) { this.espera.ok(cod); this.espera = null; return; }
+      if (cod !== 0x01) aviso(`La cinta rechazó la orden ${op} (código ${cod})`, true);
     });
     await this.cp.startNotifications();
     this.conectada = true; this.alCambiar();
@@ -98,6 +102,21 @@ class CintaBLE {
   async control() { if (!this.conControl) { await this.escribir([0x00]); this.conControl = true; } }
   async velocidad(kmh) { if (!this.conectada) return; await this.control(); const v = Math.round(limitar(kmh) * 100); await this.escribir([0x02, v & 255, v >> 8]); }
   async inclinacion(p) { if (!this.conectada) return; await this.control(); const v = Math.round(Math.min(15, Math.max(0, p)) * 10); await this.escribir([0x03, v & 255, (v >> 8) & 255]); }
+  // Manda una orden y espera su respuesta (código FTMS: 1 hecho, 2 no la admite, 3 parámetro malo, 4 falló, 5 sin
+  // control). null si no contesta en 3 s.
+  async orden(bytes) {
+    await this.control();
+    const r = new Promise(ok => { this.espera = { op: bytes[0], ok }; setTimeout(() => { if (this.espera && this.espera.op === bytes[0]) { this.espera = null; ok(null); } }, 3000); });
+    await this.escribir(bytes);
+    return r;
+  }
+  // Pausa (0x08 0x02) y, si no la admite, parada (0x08 0x01). Si se para, el contador de distancia puede volver a 0:
+  // distSesion ya suma sus avances. Sin probar en la Reebok: la primera vez, con él encima (2026-12-15).
+  async parar() {
+    if (!this.conectada) return null;
+    const c = await this.orden([0x08, 0x02]);
+    return c === 0x01 ? c : await this.orden([0x08, 0x01]);
+  }
   get nombre() { return this.disp ? this.disp.name : ""; }
 }
 
@@ -117,6 +136,7 @@ class CintaSimulada {
   async velocidad(kmh) { this.obj = limitar(kmh); }
   async inclinacion(p) { this.dato.incl = p; }
   botonCinta(kmh) { this.obj = kmh; }          // simula los botones físicos (arrancar / parar)
+  async parar() { if (P.get("parar") === "no") return 2; this.obj = 0; return 1; }   // ?simular&parar=no: no la admite
   get nombre() { return "Cinta simulada"; }
 }
 
@@ -269,10 +289,10 @@ function empezar() {
   pitido(1, 440); pantallaEncendida();
   const pasos = expandir(elegido);
   const t = ahora();
-  sesion = { id: t, nombre: elegido.nombre, inicio: t, muestras: [], vueltas: [], distBase: cinta.dato.dist ?? 0 };
+  sesion = { id: t, nombre: elegido.nombre, inicio: t, muestras: [], vueltas: [], pausas: [], distBase: cinta.dato.dist ?? 0 };
   motor = { pasos, i: -1, bajada: (elegido.bajada_s ?? 20) * 1000, pausado: false, ceroDesde: null, activoPaso: 0, ultimo: t,
             pitado: 99, ultimaMuestra: 0, ultimoEnvio: 0, enviado: null, rampa: null, reaplicar: 0, terminado: false, distSim: 0,
-            fcEstado: { ultimo: null }, velHeredada: null, velSuma: 0, velT: 0, ultAlarma: -1e9, motivo: "" };
+            fcEstado: { ultimo: null }, velHeredada: null, velSuma: 0, velT: 0, ultAlarma: -1e9, motivo: "", trasPausa: 0 };
   sesion.ajustes = [];
   avanzar();
   mostrar("entreno");
@@ -306,6 +326,16 @@ function conEscala(s) {
   const d = s.muestras.at(-1)[1];
   if (!(integrada > 150 && d > 0 && d / integrada < 0.3)) return s;
   return { ...s, muestras: s.muestras.map(([t, dist, vel, fc]) => [t, dist * 10, vel, fc]) };
+}
+
+// ---------- pausas ----------
+// Cada pausa es {ini, fin} en ms (fin null mientras dura). Empieza cuando la cinta llega a 0, no cuando la app se da
+// cuenta (1,5 s después). No cuentan en el tiempo de las vueltas ni en el total: hasta el 2026-12-15 sí contaban, y una
+// llamada al telefonillo de 2′ habría dejado esa serie 2′ más lenta en COROS.
+function pausadoEntre(pausas, a, b, hasta = ahora()) {
+  let ms = 0;
+  for (const p of pausas || []) ms += Math.max(0, Math.min(b, p.fin ?? hasta) - Math.max(a, p.ini));
+  return ms;
 }
 
 function avanzar() {
@@ -345,6 +375,10 @@ function objetivo() {
   return p.pulso ? Math.min(p.pulso.vmax, Math.max(p.pulso.vmin, v)) : v;
 }
 
+// Al volver de una pausa el pulso viene bajo: si el control lo leyera tal cual, subiría la velocidad hasta pasarse
+// cuando el pulso se recupera. Durante 90 s solo vale el freno de emergencia.
+const TRAS_PAUSA_MS = 90000;
+
 function mandar(kmh) { motor.enviado = limitar(kmh); motor.ultimoEnvio = ahora(); cinta.velocidad(motor.enviado); }
 
 function tick() {
@@ -352,9 +386,17 @@ function tick() {
   if (M.terminado) return pintarEntreno();
   const v = cinta.dato.vel ?? 0;
 
-  // Pausa: la detecta la app al ver la cinta parada (se para con su botón).
-  if (v === 0 && cinta.conectada) { M.ceroDesde = M.ceroDesde || t; if (t - M.ceroDesde > 1500 && !M.pausado) { M.pausado = true; vibrar([100, 100, 100]); } }
-  else if (v > 0) { M.ceroDesde = null; if (M.pausado) { M.pausado = false; M.reaplicar = t + 2500; } }
+  // Pausa: la detecta la app al ver la cinta parada (con su botón o con «Pausa»).
+  if (v === 0 && cinta.conectada) {
+    M.ceroDesde = M.ceroDesde || t;
+    if (t - M.ceroDesde > 1500 && !M.pausado) { M.pausado = true; sesion.pausas.push({ ini: M.ceroDesde, fin: null }); vibrar([100, 100, 100]); guardar("cinta.encurso", sesion); }
+  } else if (v > 0) {
+    M.ceroDesde = null;
+    if (M.pausado) {
+      M.pausado = false; M.reaplicar = t + 2500; M.trasPausa = t + TRAS_PAUSA_MS;
+      sesion.pausas.at(-1).fin = t; guardar("cinta.encurso", sesion);
+    }
+  }
 
   if (!M.pausado) {
     M.activoPaso += dt;
@@ -383,6 +425,8 @@ function tick() {
     const fcMed = ult.length >= 5 ? Math.round(ult.reduce((a, b) => a + b) / ult.length) : null;
     const r = decidir({ t: t / 1000, tPaso: M.activoPaso / 1000, durPaso: p.s || 600, fc: fcMed, vel: objetivo(),
                         fin: p.pulso.fin, vmax: p.pulso.vmax, vmin: p.pulso.vmin, desde: p.pulso.desde, techo: p.pulso.techo }, M.fcEstado);
+    const freno = p.pulso.techo != null ? Math.min(p.pulso.fin + 3, p.pulso.techo + 1) : p.pulso.fin + 3;
+    if (r.delta && t < M.trasPausa && !(r.delta < 0 && fcMed >= freno)) { r.delta = 0; r.alarma = false; }
     if (r.delta) {
       M.ajuste = r1(M.ajuste + r.delta); mandar(objetivo()); M.fcEstado.ultimo = t / 1000; M.motivo = r.motivo;
       sesion.ajustes.push([t, objetivo(), fcMed]);
@@ -418,7 +462,7 @@ function pintarEntreno() {
     else if (p.s) $("eQueda").textContent = mmss(p.s - M.activoPaso / 1000);
     else $("eQueda").textContent = Math.max(0, Math.round(p.m - (distSesion() - M.distInicioPaso))) + " m";
     const o = objetivo();
-    $("eObj").textContent = M.pausado ? "EN PAUSA · arranca la cinta para seguir"
+    $("eObj").textContent = M.pausado ? `EN PAUSA ${mmss(t0Pausa() ? (ahora() - t0Pausa()) / 1000 : 0)} · arranca la cinta con su botón para seguir`
       : o && p.pulso ? `${coma(o)} km/h · ${ritmoDeKmh(o)}/km · por pulso → ${Math.round(objetivoPulso(p.pulso.fin, M.activoPaso / 1000, p.s || 600, p.pulso.desde))}${M.rampa ? " · bajando…" : ""}`
       : o ? `Objetivo ${coma(o)} km/h · ${ritmoDeKmh(o)}/km${M.rampa ? " · bajando…" : ""}${M.ajuste ? ` (ajuste ${M.ajuste > 0 ? "+" : ""}${coma(M.ajuste)})` : ""}`
       : p.libre ? "Libre · pulsa «Siguiente» cuando acabes" : "A tu aire";
@@ -429,11 +473,15 @@ function pintarEntreno() {
   $("eRitmo").textContent = ritmoDeKmh(v);
   $("eFc").textContent = fc ?? "–";
   $("eDist").textContent = coma(distSesion() / 1000, 2);
-  $("eTotal").textContent = mmss(((M.tFin || ahora()) - sesion.inicio) / 1000);
+  const fin = M.tFin || ahora();
+  $("eTotal").textContent = mmss((fin - sesion.inicio - pausadoEntre(sesion.pausas, sesion.inicio, fin)) / 1000);
   $("entreno").classList.toggle("pausa", M.pausado);
+  $("bPausa").hidden = M.terminado || M.pausado;
   $("bTerminar").textContent = M.terminado ? "Guardar" : $("bTerminar").dataset.armado ? "¿Seguro? Pulsa otra vez" : "Terminar";
   $("bSig").disabled = M.terminado;
 }
+
+function t0Pausa() { const u = sesion.pausas.at(-1); return u && u.fin == null ? u.ini : null; }
 
 function completar() {
   motor.terminado = true; motor.tFin = ahora(); pitido(800, 990); vibrar([400, 150, 400]);
@@ -444,11 +492,12 @@ function completar() {
 
 function cerrarSesion() {
   clearInterval(motor.reloj);
+  const ab = sesion.pausas.at(-1); if (ab && ab.fin == null) ab.fin = ahora();   // terminó estando en pausa
   if (!motor.terminado) {
     const p = motor.pasos[motor.i];
     sesion.vueltas.push({ inicio: motor.inicioPaso, fin: ahora(), nombre: p.nombre, disparo: "manual" });
   }
-  const s = { id: sesion.id, nombre: sesion.nombre, inicio: sesion.inicio, muestras: sesion.muestras, vueltas: sesion.vueltas, ajustes: sesion.ajustes || [] };
+  const s = { id: sesion.id, nombre: sesion.nombre, inicio: sesion.inicio, muestras: sesion.muestras, vueltas: sesion.vueltas, pausas: sesion.pausas, ajustes: sesion.ajustes || [] };
   if (s.muestras.length < 2) { aviso("Sesión demasiado corta: no se guarda", true); localStorage.removeItem("cinta.encurso"); sesion = null; return pintarInicio(); }
   const todas = leer("cinta.sesiones", []); todas.push(s);
   if (guardar("cinta.sesiones", todas.slice(-15))) localStorage.removeItem("cinta.encurso");
@@ -474,14 +523,14 @@ function vueltasResumen(s) {
     const antes = s.muestras.filter(x => x[0] <= v.inicio).pop();
     const d = m.length ? m.at(-1)[1] - (antes ? antes[1] : 0) : 0;
     const fcs = m.map(x => x[3]).filter(Boolean);
-    const seg = (v.fin - v.inicio) / 1000;
+    const seg = (v.fin - v.inicio - pausadoEntre(s.pausas, v.inicio, v.fin, v.fin)) / 1000;
     return { nombre: v.nombre, seg, d, ritmo: d > 0 ? mmss(seg / (d / 1000)) : "–", fc: fcs.length ? Math.round(fcs.reduce((a, b) => a + b) / fcs.length) : "–" };
   });
 }
 
 function pintarFinal(s) {
   s = conEscala(s);
-  const d = s.muestras.at(-1)[1], seg = (s.muestras.at(-1)[0] - s.inicio) / 1000;
+  const tf = s.muestras.at(-1)[0], d = s.muestras.at(-1)[1], seg = (tf - s.inicio - pausadoEntre(s.pausas, s.inicio, tf, tf)) / 1000;
   const fcs = s.muestras.map(x => x[3]).filter(Boolean);
   $("fResumen").innerHTML = `<div><b>${mmss(seg)}</b><span>tiempo</span></div><div><b>${coma(d / 1000, 2)}</b><span>km</span></div>
     <div><b>${d > 0 ? mmss(seg / (d / 1000)) : "–"}</b><span>/km medio</span></div><div><b>${fcs.length ? Math.round(fcs.reduce((a, b) => a + b) / fcs.length) : "–"}</b><span>ppm medio</span></div>`;
@@ -495,7 +544,7 @@ function descargarFIT(s) {
   const fit = crearFIT({
     inicio: s.inicio, nombre: s.nombre,
     muestras: s.muestras.map(([t, dist, vel, fc]) => ({ t, dist, vel, fc })),
-    vueltas: s.vueltas,
+    vueltas: s.vueltas, pausas: s.pausas || [],
   });
   const f = new Date(s.inicio), dia = f.toISOString().slice(0, 10);
   const nombre = `Cinta ${dia} ${s.nombre}.fit`.replace(/[\/\\:*?"<>|]/g, "-");
@@ -520,6 +569,16 @@ $("bVolver").onclick = pintarInicio;
 $("bSig").onclick = () => { if (motor && !motor.terminado) avanzar(); };
 // Si toca él, el control por pulso espera 40 s antes de volver a corregir.
 const aMano = d => { if (!objetivo()) return; motor.ajuste = r1(motor.ajuste + d); motor.fcEstado.ultimo = ahora() / 1000; if (!motor.rampa) mandar(objetivo()); };
+// «Pausa» (2026-12-15, pedido por él): le pide a la cinta que se pare. La pausa en sí la marca la cinta al llegar a 0,
+// como con su botón. Si la cinta no admite la orden, se dice y manda su botón.
+$("bPausa").onclick = async () => {
+  if (!motor || motor.terminado || motor.pausado) return;
+  const b = $("bPausa"); b.disabled = true; b.textContent = "Parando la cinta…";
+  const c = await cinta.parar();
+  if (c !== 0x01) aviso(c == null ? "La cinta no contesta: párala con su botón" : `La cinta no deja pararla desde el móvil (código ${c}): usa su botón`, true);
+  else setTimeout(() => { if (motor && !motor.pausado && (cinta.dato.vel || 0) > 0) aviso("La cinta sigue en marcha: párala con su botón", true); }, 8000);
+  b.disabled = false; b.textContent = "Pausa";
+};
 $("bMenos").onclick = () => aMano(-0.1);
 $("bMas").onclick = () => aMano(0.1);
 $("bTerminar").onclick = () => {
@@ -533,8 +592,9 @@ $("bRecGuardar").onclick = () => {
   if (s.muestras.length < 2) { localStorage.removeItem("cinta.encurso"); return pintarInicio(); }
   // La última vuelta quedó abierta al cortarse: se cierra en la última muestra grabada.
   const finUlt = s.vueltas.length ? s.vueltas.at(-1).fin : s.inicio, tUlt = s.muestras.at(-1)[0];
+  const ab = (s.pausas || []).at(-1); if (ab && ab.fin == null) ab.fin = tUlt;
   if (tUlt > finUlt) s.vueltas.push({ inicio: finUlt, fin: tUlt, nombre: "Hasta el corte", disparo: "manual" });
-  const todas = leer("cinta.sesiones", []); if (!todas.some(x => x.id === s.id)) todas.push({ id: s.id, nombre: s.nombre, inicio: s.inicio, muestras: s.muestras, vueltas: s.vueltas });
+  const todas = leer("cinta.sesiones", []); if (!todas.some(x => x.id === s.id)) todas.push({ id: s.id, nombre: s.nombre, inicio: s.inicio, muestras: s.muestras, vueltas: s.vueltas, pausas: s.pausas || [] });
   if (guardar("cinta.sesiones", todas.slice(-15))) localStorage.removeItem("cinta.encurso");
   pintarInicio();
 };

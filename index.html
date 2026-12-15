@@ -20,6 +20,7 @@
   button:disabled { opacity:.35; }
   button.hecho { background:var(--tarjeta); color:var(--ok); font-weight:600; font-size:16px; }
   button.gris { background:var(--tarjeta); color:var(--texto); }
+  button.pausa { background:var(--pausa); color:#1a1300; }
   button.mini { width:auto; padding:10px 16px; font-size:15px; margin:0; }
   .suave { color:var(--suave); font-size:14px; }
   .entreno { display:flex; flex-direction:column; align-items:flex-start; gap:4px; background:var(--tarjeta); text-align:left; }
@@ -78,7 +79,7 @@
   <p class="suave" id="dNota"></p>
   <div class="caja"><ol id="dPasos"></ol></div>
   <p class="suave">Duración: <span id="dTotal"></span>. Arranca la cinta con su botón y pulsa «Empezar»: desde ahí la app cambia la
-    velocidad. Para pausar o parar, usa siempre los botones de la cinta.</p>
+    velocidad. Para una pausa, el botón de parar de la cinta o «Pausa» aquí; para seguir, arranca la cinta con su botón.</p>
   <button id="bEmpezar">Empezar</button>
   <button class="gris" id="bVolver">Volver</button>
 </section>
@@ -96,6 +97,7 @@
   </div>
   <div id="eSig"></div>
   <div class="fila2"><button class="gris" id="bMenos">− 0,1</button><button class="gris" id="bMas">+ 0,1</button></div>
+  <button class="pausa" id="bPausa">Pausa</button>
   <button class="gris" id="bSig">Siguiente paso</button>
   <button id="bTerminar">Terminar</button>
 </section>

@@ -13,8 +13,16 @@ vuelta por paso y la exporta en FIT para importarla en COROS (t.coros.com → Ac
 pararla y volver a arrancar (el 10-12 eso dejó 4,06 km en vez de 4,84; arreglado ese día).
 
 Todo lo que graba se queda en el móvil (localStorage). Aquí solo hay el código y la lista de entrenos.
-Órdenes que manda a la cinta: pedir control (0x00), velocidad (0x02) e inclinación (0x03, solo si un entreno la pide).
-Arrancar, pausar y parar se hacen siempre con los botones de la cinta.
+Órdenes que manda a la cinta: pedir control (0x00), velocidad (0x02), inclinación (0x03, solo si un entreno la pide)
+y pausa (0x08 0x02; si no la admite, parada 0x08 0x01), solo con el botón «Pausa». Arrancar y seguir, siempre con el
+botón de la cinta.
+
+**Pausas (desde el 2026-12-15).** Se pausa con el botón de parar de la cinta o con «Pausa» en la app: la pausa la marca
+la cinta al llegar a 0, la pare quien la pare. No cuenta en el tiempo de las vueltas, en el total de la pantalla ni en el
+del FIT (eventos de parar/arrancar el temporizador; la vuelta lleva tiempo en marcha y transcurrido por separado), así
+que la vuelta no sale más lenta en COROS. Al volver, el control por pulso espera 90 s (solo frena de emergencia): el
+pulso viene bajo y subiría de más. `?simular&parar=no` simula una cinta que no admite la orden de pausa.
+**«Pausa» sin probar todavía en la Reebok:** no consta si admite 0x08, ni si luego se sigue con su botón de arrancar.
 
 ## Control por pulso (desde el 2026-11-09)
 

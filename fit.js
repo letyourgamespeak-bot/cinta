@@ -3,6 +3,8 @@
 // Uso: crearFIT(sesion) -> Uint8Array. sesion = {inicio: ms epoch, muestras: [...], vueltas: [...]}
 //   muestra: {t: ms epoch, dist: metros acumulados, vel: km/h, fc: ppm|null}
 //   vuelta:  {inicio: ms, fin: ms, nombre, disparo: "tiempo"|"distancia"|"manual"}
+//   pausas (opcional, desde el 2026-12-15): [{ini: ms, fin: ms}]. Van como eventos de parar/arrancar el temporizador, y
+//   las vueltas y la sesión llevan el tiempo en marcha (timer) aparte del transcurrido (elapsed), como un reloj.
 
 const FIT_EPOCH = 631065600; // 1989-12-31T00:00:00Z en segundos Unix
 const ts = ms => Math.round(ms / 1000) - FIT_EPOCH;
@@ -62,13 +64,15 @@ function kcalPaso(m, seg) {
 
 const vms = kmh => Math.round(kmh / 3.6 * 1000); // km/h -> m/s * 1000
 
-function resumen(muestras, desde, hasta) {
+const pausadoEntre = (pausas, a, b) => pausas.reduce((ms, p) => ms + Math.max(0, Math.min(b, p.fin) - Math.max(a, p.ini)), 0);
+
+function resumen(muestras, desde, hasta, pausas = []) {
   // Una muestra en el instante exacto del cambio cierra la vuelta anterior: cada vuelta toma (desde, hasta].
   const m = muestras.filter(x => x.t > desde && x.t <= hasta);
   if (!m.length) return { kcal: 0, dist: 0, vMed: 0, vMax: 0, fcMed: null, fcMax: null };
   const antes = muestras.filter(x => x.t <= desde).pop();
   const dist = m[m.length - 1].dist - (antes ? antes.dist : 0);
-  const seg = (hasta - desde) / 1000;
+  const seg = (hasta - desde - pausadoEntre(pausas, desde, hasta)) / 1000;   // en marcha: sin pausas
   const fcs = m.map(x => x.fc).filter(x => x > 0);
   let kcal = 0, prev = antes;
   for (const x of m) { if (prev) kcal += kcalPaso(x, Math.min(2, (x.t - prev.t) / 1000)); prev = x; } // un hueco de pausa no suma
@@ -84,6 +88,7 @@ function resumen(muestras, desde, hasta) {
 
 export function crearFIT(sesion) {
   const { muestras, vueltas } = sesion;
+  const pausas = (sesion.pausas || []).filter(p => p.fin > p.ini);
   const t0 = sesion.inicio, t1 = muestras[muestras.length - 1].t;
   const w = new Escritor();
   const disparo = { tiempo: 1, distancia: 2, manual: 0 };
@@ -103,7 +108,12 @@ export function crearFIT(sesion) {
   w.dato(2, [ts(t0), 0, 0]); // temporizador: empieza
 
   w.definir(3, 20, [[253, "uint32"], [3, "uint8"], [5, "uint32"], [6, "uint16"], [73, "uint32"]]);
+  // Registros y eventos de pausa en orden de tiempo.
+  let k = 0;
   for (const m of muestras) {
+    while (k < pausas.length && pausas[k].ini < m.t) {
+      w.dato(2, [ts(pausas[k].ini), 0, 4]); w.dato(2, [ts(pausas[k].fin), 0, 0]); k++;   // parar / arrancar
+    }
     const v = vms(m.vel || 0);
     w.dato(3, [ts(m.t), m.fc > 0 ? m.fc : null, Math.round(m.dist * 100), Math.min(v, 0xFFFE), v]);
   }
@@ -114,22 +124,22 @@ export function crearFIT(sesion) {
     [9, "uint32"], [13, "uint16"], [14, "uint16"], [15, "uint8"], [16, "uint8"], [24, "enum"], [25, "enum"],
     [39, "enum"], [254, "uint16"], [110, "uint32"], [111, "uint32"], [11, "uint16"]]);
   vueltas.forEach((v, i) => {
-    const r = resumen(muestras, v.inicio, v.fin), dur = Math.round(v.fin - v.inicio);
-    w.dato(4, [ts(v.fin), 9, 1, ts(v.inicio), dur, dur, Math.round(r.dist * 100), vms(r.vMed), vms(r.vMax),
+    const r = resumen(muestras, v.inicio, v.fin, pausas), dur = Math.round(v.fin - v.inicio);
+    w.dato(4, [ts(v.fin), 9, 1, ts(v.inicio), dur, Math.round(dur - pausadoEntre(pausas, v.inicio, v.fin)), Math.round(r.dist * 100), vms(r.vMed), vms(r.vMax),
       r.fcMed, r.fcMax, disparo[v.disparo] ?? 0, 1, 1, i, vms(r.vMed), vms(r.vMax), r.kcal]);
   });
 
-  const r = resumen(muestras, t0, t1), dur = Math.round(t1 - t0);
+  const r = resumen(muestras, t0, t1, pausas), dur = Math.round(t1 - t0), enMarcha = Math.round(dur - pausadoEntre(pausas, t0, t1));
   w.definir(5, 18, [[253, "uint32"], [0, "enum"], [1, "enum"], [2, "uint32"], [5, "enum"], [6, "enum"],
     [7, "uint32"], [8, "uint32"], [9, "uint32"], [14, "uint16"], [15, "uint16"], [16, "uint8"], [17, "uint8"],
     [25, "uint16"], [26, "uint16"], [28, "enum"], [254, "uint16"], [124, "uint32"], [125, "uint32"], [11, "uint16"],
     [110, "string", 48]]);
-  w.dato(5, [ts(t1), 8, 1, ts(t0), 1, 1, dur, dur, Math.round(r.dist * 100), vms(r.vMed), vms(r.vMax),
+  w.dato(5, [ts(t1), 8, 1, ts(t0), 1, 1, dur, enMarcha, Math.round(r.dist * 100), vms(r.vMed), vms(r.vMax),
     r.fcMed, r.fcMax, 0, vueltas.length, 0, 0, vms(r.vMed), vms(r.vMax), r.kcal, nombre]);
 
   const local = ts(t1) - new Date(t1).getTimezoneOffset() * 60;
   w.definir(6, 34, [[253, "uint32"], [0, "uint32"], [1, "uint16"], [2, "enum"], [3, "enum"], [4, "enum"], [5, "uint32"]]);
-  w.dato(6, [ts(t1), dur, 1, 0, 26, 1, local]);
+  w.dato(6, [ts(t1), enMarcha, 1, 0, 26, 1, local]);
 
   const datos = new Uint8Array(w.b);
   const cab = new Uint8Array(14);
