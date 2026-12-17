@@ -5,8 +5,12 @@
 // velocidad se mueve para que el pulso llegue al final del bloque a «fin» (p. ej. 172, 174, 176 en un 3×8′ con
 // techo 177), aunque el ritmo salga más lento que en la calle. Reglas:
 //   - Los primeros «desde_s» (120 s) no se toca nada: el pulso todavía está subiendo.
-//   - Después, el objetivo sube en línea recta de fin−5 (a los 2′) a fin (al acabar): la deriva normal del bloque.
-//   - Cada 40 s como mínimo: >5 por encima → −0,2 km/h; >1,5 por encima → −0,1; >4 por debajo → +0,1.
+//   - Después, el objetivo sube en línea recta de fin−deriva (a los 2′) a fin (al acabar): la deriva normal del bloque.
+//     «deriva» vale 5 por defecto (sus series de 10′: +6-7 del minuto 2 al final, medido el 14-12). En las de 6′ es 2
+//     (17-12: +2, +2, −1, +3): con 5, la app leía su pulso normal como «pasado», frenaba de 14,4 a 14,1 y el 5×6′ salía
+//     más lento que el 3×10′ (4:15 frente a 4:10) acabando por debajo del objetivo. Lo cazó él.
+//   - Cada 40 s como mínimo: >5 por encima → −0,2 km/h; >1,5 por encima → −0,1; por debajo más de max(2, deriva−1)
+//     (4 con la deriva de 5; 2 con la de 2) → +0,1.
 //   - Freno de emergencia en cualquier momento desde el minuto 1: fin+3 o más → −0,2 (cada 20 s como mucho).
 //     Con «techo» (opcional), el freno salta a techo+1 si eso es antes (Singles, 2026-12-08: techo 166).
 //   - En el último minuto solo baja: subir ya no le da tiempo al pulso a responder.
@@ -16,13 +20,13 @@
 
 export const ESPERA_S = 40, ESPERA_EMERGENCIA_S = 20, MARGEN_ARRANQUE = 5;
 
-export function objetivoPulso(fin, tPaso, durPaso, desde = 120) {
+export function objetivoPulso(fin, tPaso, durPaso, desde = 120, deriva = MARGEN_ARRANQUE) {
   const frac = durPaso > desde ? Math.min(1, Math.max(0, (tPaso - desde) / (durPaso - desde))) : 1;
-  return fin - MARGEN_ARRANQUE * (1 - frac);
+  return fin - deriva * (1 - frac);
 }
 
 // e = {t: s de reloj, tPaso: s activos en el paso, durPaso: s, fc: media de los últimos 10 s o null,
-//      vel: km/h que se está pidiendo ahora, fin, vmax, vmin, desde, techo (opcional)}
+//      vel: km/h que se está pidiendo ahora, fin, vmax, vmin, desde, techo y deriva (opcionales)}
 // estado = {ultimo: s del último ajuste automático (o manual)}
 // Devuelve {delta, motivo, alarma}. delta en km/h (0, ±0,1, −0,2); ya respeta vmax/vmin.
 export function decidir(e, estado) {
@@ -30,7 +34,8 @@ export function decidir(e, estado) {
   if (e.fc == null || e.fc < 60 || e.fc > 215) return { delta: 0, motivo: "sin pulso: velocidad quieta", alarma: false };
   const desdeUltimo = estado.ultimo == null ? Infinity : e.t - estado.ultimo;
   let delta = 0, motivo = "";
-  const objetivo = objetivoPulso(e.fin, e.tPaso, e.durPaso, desde);
+  const deriva = e.deriva ?? MARGEN_ARRANQUE;
+  const objetivo = objetivoPulso(e.fin, e.tPaso, e.durPaso, desde, deriva);
 
   // Freno: fin+3, o techo+1 si el entreno lleva un techo que no se puede pasar (Singles, desde el 2026-12-08).
   const freno = e.techo != null ? Math.min(e.fin + 3, e.techo + 1) : e.fin + 3;
@@ -41,7 +46,7 @@ export function decidir(e, estado) {
     const quedan = e.durPaso - e.tPaso;
     if (err > 5) { delta = -0.2; motivo = `pulso ${e.fc}, objetivo ${Math.round(objetivo)}`; }
     else if (err > 1.5) { delta = -0.1; motivo = `pulso ${e.fc}, objetivo ${Math.round(objetivo)}`; }
-    else if (err < -4 && quedan > 60) { delta = 0.1; motivo = `pulso ${e.fc}, objetivo ${Math.round(objetivo)}`; }
+    else if (err < -Math.max(2, deriva - 1) && quedan > 60) { delta = 0.1; motivo = `pulso ${e.fc}, objetivo ${Math.round(objetivo)}`; }
   }
   if (!delta) return { delta: 0, motivo: "", alarma: false };
 

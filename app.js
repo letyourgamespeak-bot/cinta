@@ -203,6 +203,7 @@ function expandir(entreno) {
         vmin: p.pulso.lento ? Math.ceil(kmhDeRitmo(p.pulso.lento) * 10) / 10 : 1,
         desde: Math.max(p.pulso.desde_s ?? 120, salidaDe(p, i)?.s ?? 0),
         techo: p.pulso.techo ?? null,
+        deriva: p.pulso.deriva ?? null,
       } : null,
       salida: salidaDe(p, i),
     });
@@ -424,7 +425,8 @@ function tick() {
     const ult = sesion.muestras.slice(-10).map(x => x[3]).filter(x => x > 0);
     const fcMed = ult.length >= 5 ? Math.round(ult.reduce((a, b) => a + b) / ult.length) : null;
     const r = decidir({ t: t / 1000, tPaso: M.activoPaso / 1000, durPaso: p.s || 600, fc: fcMed, vel: objetivo(),
-                        fin: p.pulso.fin, vmax: p.pulso.vmax, vmin: p.pulso.vmin, desde: p.pulso.desde, techo: p.pulso.techo }, M.fcEstado);
+                        fin: p.pulso.fin, vmax: p.pulso.vmax, vmin: p.pulso.vmin, desde: p.pulso.desde, techo: p.pulso.techo,
+                        deriva: p.pulso.deriva ?? undefined }, M.fcEstado);
     const freno = p.pulso.techo != null ? Math.min(p.pulso.fin + 3, p.pulso.techo + 1) : p.pulso.fin + 3;
     if (r.delta && t < M.trasPausa && !(r.delta < 0 && fcMed >= freno)) { r.delta = 0; r.alarma = false; }
     if (r.delta) {
@@ -463,7 +465,7 @@ function pintarEntreno() {
     else $("eQueda").textContent = Math.max(0, Math.round(p.m - (distSesion() - M.distInicioPaso))) + " m";
     const o = objetivo();
     $("eObj").textContent = M.pausado ? `EN PAUSA ${mmss(t0Pausa() ? (ahora() - t0Pausa()) / 1000 : 0)} · arranca la cinta con su botón para seguir`
-      : o && p.pulso ? `${coma(o)} km/h · ${ritmoDeKmh(o)}/km · por pulso → ${Math.round(objetivoPulso(p.pulso.fin, M.activoPaso / 1000, p.s || 600, p.pulso.desde))}${M.rampa ? " · bajando…" : ""}`
+      : o && p.pulso ? `${coma(o)} km/h · ${ritmoDeKmh(o)}/km · por pulso → ${Math.round(objetivoPulso(p.pulso.fin, M.activoPaso / 1000, p.s || 600, p.pulso.desde, p.pulso.deriva ?? undefined))}${M.rampa ? " · bajando…" : ""}`
       : o ? `Objetivo ${coma(o)} km/h · ${ritmoDeKmh(o)}/km${M.rampa ? " · bajando…" : ""}${M.ajuste ? ` (ajuste ${M.ajuste > 0 ? "+" : ""}${coma(M.ajuste)})` : ""}`
       : p.libre ? "Libre · pulsa «Siguiente» cuando acabes" : "A tu aire";
     const sig = M.pasos[M.i + 1];
