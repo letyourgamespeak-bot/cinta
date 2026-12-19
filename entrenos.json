@@ -102,7 +102,7 @@
     {
       "id": "singles-10x3-pulso",
       "nombre": "Singles · 10×3′ por pulso",
-      "nota": "Norwegian Singles, subumbral: 30′ de calidad sin pasar nunca de 166. 10′ de calentamiento a 10,5. Diez series de 3′ que arrancan a 4:06 (14,6 km/h): la 2.ª y las demás, a la velocidad media de la anterior. En 3′ el pulso llega tarde, así que la app solo FRENA: desde el minuto 1, si toca 167 (o 3 por encima del objetivo), y desde el minuto 2, si va por encima. Objetivo al acabar cada serie: 158 · 159 · 160 · 161 · 162 · 163 · 164 · 165 · 165 · 165. No sube sola: si las 2-3 primeras acaban por debajo de 155, súbela tú +0,1. Nunca más rápido de 4:00 ni más lento de 4:50. Entre series, 60″ a 9,0. 8′ de calma a 9,0. Prueba del habla: 3-5 palabras seguidas. Al acabar, «¿he hecho bastante?». En la calle es otra sesión: por ritmo, 4:00-4:05.",
+      "nota": "Norwegian Singles, subumbral: 30′ de calidad sin pasar nunca de 166. 10′ de calentamiento a 10,5. Diez series de 3′; la primera sale a 4:03 (14,8 km/h). En 3′ el pulso llega tarde, así que la app acelera ENTRE series: si acabas 3 o más por debajo del objetivo, la siguiente sale +0,1 (+0,2 si son 6 o más). Dentro de la serie solo frena: desde el minuto 1, si toca 167 (o 3 por encima del objetivo), y desde el minuto 2, si va por encima. Objetivo al acabar cada serie: 158 · 159 · 160 · 161 · 162 · 163 · 164 · 165 · 165 · 165. Nunca más rápido de 4:00 ni más lento de 4:50. Entre series, 60″ a 9,0. 8′ de calma a 9,0. Prueba del habla: 3-5 palabras seguidas. Al acabar, «¿he hecho bastante?». En la calle es otra sesión: por ritmo, 4:00-4:05.",
       "bajada_s": 20,
       "pasos": [
         {
@@ -116,7 +116,7 @@
             {
               "tipo": "serie",
               "min": 3,
-              "ritmo": "4:06",
+              "ritmo": "4:03",
               "heredar": true,
               "pulso": {
                 "fin": [
@@ -133,7 +133,7 @@
                 ],
                 "techo": 166,
                 "rapido": "4:00",
-                "lento": "4:50"
+                "lento": "4:50", "deriva": 1, "entre": true
               }
             },
             {

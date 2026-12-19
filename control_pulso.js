@@ -9,6 +9,7 @@
 //     «deriva» vale 5 por defecto (sus series de 10′: +6-7 del minuto 2 al final, medido el 14-12). En las de 6′ es 2
 //     (17-12: +2, +2, −1, +3): con 5, la app leía su pulso normal como «pasado», frenaba de 14,4 a 14,1 y el 5×6′ salía
 //     más lento que el 3×10′ (4:15 frente a 4:10) acabando por debajo del objetivo. Lo cazó él.
+//     En las de 3′ es 1 (medido en las suyas del 11-12: del minuto 2 al 3, +0,4 de media).
 //   - Cada 40 s como mínimo: >5 por encima → −0,2 km/h; >1,5 por encima → −0,1; por debajo más de max(2, deriva−1)
 //     (4 con la deriva de 5; 2 con la de 2) → +0,1.
 //   - Freno de emergencia en cualquier momento desde el minuto 1: fin+3 o más → −0,2 (cada 20 s como mucho).
@@ -23,6 +24,15 @@ export const ESPERA_S = 40, ESPERA_EMERGENCIA_S = 20, MARGEN_ARRANQUE = 5;
 export function objetivoPulso(fin, tPaso, durPaso, desde = 120, deriva = MARGEN_ARRANQUE) {
   const frac = durPaso > desde ? Math.min(1, Math.max(0, (tPaso - desde) / (durPaso - desde))) : 1;
   return fin - deriva * (1 - frac);
+}
+
+// Series cortas (10×3′, 2026-12-19): dentro de 3′ no hay tiempo de acelerar, así que se corrige ENTRE series, según
+// cómo acabó la anterior: 6 o más por debajo de su objetivo → +0,2 km/h; 3 o más → +0,1; 2 o más por encima → −0,1.
+// Solo con «entre»: true en el entreno. Sin pulso, no se toca.
+export function entreSeries(fcFin, fin) {
+  if (fcFin == null || fcFin < 60 || fcFin > 215) return 0;
+  const err = fcFin - fin;
+  return err <= -6 ? 0.2 : err <= -3 ? 0.1 : err >= 2 ? -0.1 : 0;
 }
 
 // e = {t: s de reloj, tPaso: s activos en el paso, durPaso: s, fc: media de los últimos 10 s o null,

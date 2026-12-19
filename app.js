@@ -4,7 +4,7 @@
 // pedido por él: el telefonillo, el niño). Arrancar y seguir se hacen SIEMPRE con el botón de la cinta. La pausa la
 // detecta la app al ver la velocidad a 0, la pare quien la pare: el botón de la cinta o el de la app.
 import { crearFIT } from "./fit.js";
-import { decidir, objetivoPulso } from "./control_pulso.js";
+import { decidir, entreSeries, objetivoPulso } from "./control_pulso.js";
 
 const $ = id => document.getElementById(id);
 const P = new URLSearchParams(location.search);
@@ -165,7 +165,7 @@ class PulsoSimulado {
   get valor() {
     const t = ahora(), dt = Math.min(5, (t - (this.t || t)) / 1000); this.t = t;
     const v = cinta.dato.vel || 0; this.fc = this.fc || 70; this.der = Math.max(0, (this.der || 0) + (v > 13 ? 0.45 : -0.3) * dt / 60);
-    const ss = v > 0 ? 48 + 8 * v + 6 + this.der : 70;
+    const ss = v > 0 ? 48 + 8 * v + 6 + Number(P.get("calor") || 0) + this.der : 70;   // &calor=-20: pulso más bajo
     this.fc += (ss - this.fc) * Math.min(1, dt / (ss > this.fc ? 35 : 50));
     return Math.round(this.fc);
   }
@@ -204,6 +204,7 @@ function expandir(entreno) {
         desde: Math.max(p.pulso.desde_s ?? 120, salidaDe(p, i)?.s ?? 0),
         techo: p.pulso.techo ?? null,
         deriva: p.pulso.deriva ?? null,
+        entre: !!p.pulso.entre,
       } : null,
       salida: salidaDe(p, i),
     });
@@ -346,7 +347,17 @@ function avanzar() {
     // La MEDIA del bloque, no la velocidad final (cambiado el 2026-11-23): el 2×10′ de ese día acabó el 1.º a 16,7 (el
     // raíl rápido, el pulso aún iba subiendo) con una media de 16,0; el 2.º arrancó a 16,7 y el pulso llegó a 181 con techo
     // 177. Con la media, el 2.º arranca donde el 1.º de verdad se corrió y el control afina desde ahí.
-    if (p.pulso) M.velHeredada = M.velT > 0 ? r1(M.velSuma / M.velT) : objetivo();
+    if (p.pulso) {
+      M.velHeredada = M.velT > 0 ? r1(M.velSuma / M.velT) : objetivo();
+      // Series cortas: la corrección va entre series. Si la serie se cortó antes de tiempo, su pulso final no vale.
+      if (p.pulso.entre && p.s && M.activoPaso >= p.s * 950) {
+        const ult = sesion.muestras.slice(-10).map(x => x[3]).filter(x => x > 0);
+        const fcFin = ult.length >= 5 ? Math.round(ult.reduce((a, b) => a + b) / ult.length) : null;
+        const nueva = r1(M.velHeredada + entreSeries(fcFin, p.pulso.fin));
+        // Los topes son para la corrección automática: si él la subió a mano por encima, su velocidad se respeta.
+        M.velHeredada = Math.min(Math.max(p.pulso.vmax, M.velHeredada), Math.max(Math.min(p.pulso.vmin, M.velHeredada), nueva));
+      }
+    }
     sesion.vueltas.push({ inicio: M.inicioPaso, fin: t, nombre: p.nombre, disparo: p.libre ? "manual" : p.m ? "distancia" : "tiempo" });
   }
   M.i++;
